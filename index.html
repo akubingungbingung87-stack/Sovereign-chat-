@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sovereign Elite V50</title>
+    <style>
+        :root {
+            --primary: #00ffa3;
+            --bg: #0b0d11;
+            --card: #161b22;
+            --border: #30363d;
+            --danger: #f85149;
+            --warning: #f0883e;
+            --msg-sent: #005c4b;
+            --msg-rec: #21262d;
+            --text-main: #c9d1d9;
+            --text-gray: #8b949e;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .page { display: none; width: 100%; height: 100vh; flex-direction: column; position: absolute; inset: 0; }
+        .active-page { display: flex !important; }
+
+        .card {
+            background-color: var(--card);
+            padding: 25px;
+            border-radius: 16px;
+            width: 85%;
+            max-width: 350px;
+            border: 1px solid var(--border);
+            text-align: center;
+            margin: auto;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background-color: #0d1117;
+            color: #fff;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            background-color: var(--primary);
+            color: #000;
+        }
+
+        header {
+            background-color: var(--card);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        #chatBox {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background-color: #0d1117;
+        }
+
+        .bubble {
+            padding: 10px 14px;
+            border-radius: 16px;
+            font-size: 14px;
+            max-width: 75%;
+            position: relative;
+        }
+
+        .sent { align-self: flex-end; background-color: var(--msg-sent); border-bottom-right-radius: 2px; }
+        .received { align-self: flex-start; background-color: var(--msg-rec); border-bottom-left-radius: 2px; }
+        
+        .mention { color: #58a6ff; font-weight: bold; }
+        .msg-time { font-size: 10px; opacity: 0.5; text-align: right; margin-top: 4px; }
+
+        /* SIDEBAR WITH CLOSE BUTTON */
+        #sidebar {
+            position: fixed;
+            right: -310px;
+            top: 0;
+            width: 300px;
+            height: 100%;
+            background-color: var(--card);
+            z-index: 4000;
+            transition: 0.3s ease-in-out;
+            padding: 20px;
+            border-left: 1px solid var(--border);
+            box-sizing: border-box;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+        }
+
+        #sidebar.active { right: 0; }
+
+        .close-sidebar {
+            text-align: right;
+            font-size: 28px;
+            cursor: pointer;
+            color: var(--text-gray);
+            margin-bottom: 10px;
+        }
+
+        .close-sidebar:hover { color: var(--danger); }
+
+        .admin-item {
+            background-color: #0d1117;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .badge-owner {
+            background: var(--primary);
+            color: #000;
+            font-size: 9px;
+            padding: 2px 5px;
+            border-radius: 4px;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <div id="pageSetup" class="page">
+        <div class="card">
+            <h2 style="color: var(--primary)">INITIAL OWNER</h2>
+            <input id="setupUsn" placeholder="Username Owner">
+            <input id="setupPass" type="password" placeholder="Password">
+            <button class="btn" onclick="registerOwner()">KONFIRMASI</button>
+        </div>
+    </div>
+
+    <div id="pageLogin" class="page active-page">
+        <div class="card" id="loginForm">
+            <h1 style="color: var(--primary)">SOVEREIGN</h1>
+            <input id="loginUsn" placeholder="Username">
+            <input id="loginPass" type="password" placeholder="Password">
+            <button class="btn" onclick="startLogin()">MASUK</button>
+        </div>
+        <div class="card" id="otpForm" style="display:none;">
+            <h3>VERIFY OTP</h3>
+            <input id="otpInp" maxlength="6" style="text-align:center; font-size:24px; letter-spacing:5px;">
+            <button class="btn" onclick="checkOtp()">VERIFIKASI</button>
+        </div>
+        <div class="card" id="banForm" style="display:none;">
+            <h2 style="color: var(--danger)">BANNED</h2>
+            <div id="banTimer" style="font-size: 32px; color: var(--primary); font-weight: bold;"></div>
+            <button class="btn" onclick="location.reload()">REFRESH</button>
+        </div>
+    </div>
+
+    <div id="pageDashboard" class="page">
+        <header><b>Sovereign Chat</b><span onclick="toggleSidebar()" style="cursor:pointer; font-size: 24px;">☰</span></header>
+        <div id="contactList" style="flex:1; overflow-y:auto; padding:15px;"></div>
+    </div>
+
+    <div id="pageChat" class="page">
+        <header>
+            <span onclick="showPage('pageDashboard')" style="cursor:pointer;">❮</span>
+            <div><b id="chatTitle">User</b><br><small id="chatStatus"></small></div>
+            <span></span>
+        </header>
+        <div id="chatBox"></div>
+        <div style="background-color: var(--card); padding: 12px; display: flex; gap: 10px;">
+            <input id="msgIn" placeholder="Pesan..." style="flex: 1; margin: 0;">
+            <button class="btn" style="width: auto; padding: 0 20px;" onclick="sendChat()">➤</button>
+        </div>
+    </div>
+
+    <div id="sidebar">
+        <div class="close-sidebar" onclick="toggleSidebar()">✕</div>
+        <h2 id="sideUsn" style="margin-top:0;">USER</h2>
+        
+        <button id="ownerBtn" class="btn" style="display:none; background-color: #fff; color: #000; margin-bottom: 20px;" onclick="openAdmin()">🛡️ OWNER PANEL</button>
+        
+        <div style="border-top:1px solid var(--border); padding-top:20px;">
+            <small style="color: var(--text-gray)">TAMBAH KONTAK BARU</small>
+            <input id="targetInp" placeholder="Input username...">
+            <button class="btn" onclick="addTarget()">TAMBAH</button>
+        </div>
+
+        <button class="btn" style="background-color: var(--danger); color: #fff; margin-top: 60px;" onclick="location.reload()">LOGOUT</button>
+    </div>
+
+    <div id="adminPanel" style="position:fixed; inset:0; background-color: var(--bg); z-index: 5000; display:none; flex-direction:column;">
+        <header><b>OWNER CONTROLS</b><span onclick="document.getElementById('adminPanel').style.display='none'" style="cursor:pointer; font-size:24px;">✕</span></header>
+        <div style="padding: 20px; overflow-y: auto; flex: 1;">
+            
+            <div class="admin-item">
+                <h4 style="margin-top:0; color:var(--primary)">DAFTARKAN AKUN BARU</h4>
+                <input id="newUsn" placeholder="Username">
+                <input id="newPass" type="password" placeholder="Password">
+                <select id="newRole">
+                    <option value="user">Sebagai User Biasa</option>
+                    <option value="owner">Sebagai Owner (Admin)</option>
+                </select>
+                <button class="btn" onclick="adminCreateAccount()">SIMPAN KE DATABASE</button>
+            </div>
+
+            <h4>MANAJEMEN PENGGUNA</h4>
+            <div id="adminUserList"></div>
+
+            <h4 style="color:var(--warning)">KODE OTP AKTIF</h4>
+            <div id="adminOtpList" class="admin-item"></div>
+        </div>
+    </div>
+
+    <script>
+        let users = [], messages = [], otps = [], currentUser = null, tempUser = null, activeTarget = null;
+
+        window.onload = () => {
+            users = JSON.parse(localStorage.getItem('v50_u')) || [];
+            messages = JSON.parse(localStorage.getItem('v50_m')) || [];
+            otps = JSON.parse(localStorage.getItem('v50_o')) || [];
+            if (!users.find(u => u.role === 'owner')) showPage('pageSetup'); else showPage('pageLogin');
+            setInterval(() => { if(currentUser) { currentUser.lastSeen = Date.now(); save(); } }, 3000);
+        };
+
+        function save() {
+            localStorage.setItem('v50_u', JSON.stringify(users));
+            localStorage.setItem('v50_m', JSON.stringify(messages));
+            localStorage.setItem('v50_o', JSON.stringify(otps));
+        }
+
+        function registerOwner() {
+            const u = document.getElementById('setupUsn').value.trim(), p = document.getElementById('setupPass').value;
+            if(u && p) { users.push({ usn: u, pass: p, role: 'owner', contacts: [], lastSeen: Date.now() }); save(); location.reload(); }
+        }
+
+        function adminCreateAccount() {
+            const u = document.getElementById('newUsn').value.trim(), p = document.getElementById('newPass').value, r = document.getElementById('newRole').value;
+            if(!u || !p) return alert("Isi lengkap!");
+            if(users.some(x => x.usn.toLowerCase() === u.toLowerCase())) return alert("Username sudah terdaftar!");
+
+            users.push({ usn: u, pass: p, role: r, contacts: [], lastSeen: Date.now(), ban: null });
+            save(); alert(`${r.toUpperCase()} '${u}' berhasil dibuat!`);
+            document.getElementById('newUsn').value = ''; document.getElementById('newPass').value = '';
+            renderAdminUserList();
+        }
+
+        function startLogin() {
+            const u = document.getElementById('loginUsn').value.trim(), p = document.getElementById('loginPass').value;
+            const user = users.find(x => x.usn.toLowerCase() === u.toLowerCase() && x.pass === p);
+            if(!user) return alert("Salah!");
+            if(user.ban && (user.ban === 'permanent' || user.ban > Date.now())) return showBan(user.ban === 'permanent' ? 'PERMANEN' : user.ban - Date.now());
+            
+            if(user.role === 'owner') return loginOk(user);
+            tempUser = user;
+            const code = Math.floor(100000 + Math.random() * 900000).toString();
+            otps = otps.filter(o => o.usn !== user.usn);
+            otps.push({ usn: user.usn, code, exp: Date.now() + 120000 });
+            save();
+            document.getElementById('loginForm').style.display = 'none';
+            document.getElementById('otpForm').style.display = 'block';
+        }
+
+        function loginOk(u) {
+            currentUser = u;
+            document.getElementById('sideUsn').innerHTML = u.usn.toUpperCase() + (u.role === 'owner' ? ' <span class="badge-owner">OWNER</span>' : '');
+            if(u.role === 'owner') document.getElementById('ownerBtn').style.display = 'block';
+            showPage('pageDashboard'); renderContacts();
+            setInterval(renderChat, 2000);
+        }
+
+        function addTarget() {
+            const v = document.getElementById('targetInp').value.trim();
+            const found = users.find(u => u.usn.toLowerCase() === v.toLowerCase());
+            if(!found) return alert("User tidak terdaftar!");
+            if(!currentUser.contacts.includes(found.usn)) { 
+                currentUser.contacts.push(found.usn); 
+                save(); 
+                renderContacts(); 
+                document.getElementById('targetInp').value = '';
+            }
+        }
+
+        function renderAdminUserList() {
+            const list = document.getElementById('adminUserList'); list.innerHTML = '';
+            users.forEach((u, i) => {
+                list.innerHTML += `<div class="admin-item">
+                    <b>${u.usn}</b> [${u.role.toUpperCase()}]<br>
+                    <div style="display:flex; gap:5px; margin-top:8px;">
+                        <input type="number" id="dur_${i}" placeholder="Dur" style="margin:0; flex:1;">
+                        <select id="unit_${i}" style="margin:0; width:70px;"><option value="s">Det</option><option value="m">Min</option><option value="p">Perm</option></select>
+                        <button onclick="execBan(${i})" style="background:orange; border:none; padding:5px; border-radius:4px;">Ban</button>
+                        <button onclick="users[i].ban=null;save();renderAdminUserList();" style="background:gray; border:none; padding:5px; border-radius:4px;">Unban</button>
+                        <button onclick="makeOwner(${i})" style="background:var(--primary); border:none; padding:5px; color:#000; border-radius:4px;">Set Owner</button>
+                    </div>
+                </div>`;
+            });
+        }
+
+        function makeOwner(idx) {
+            users[idx].role = 'owner';
+            save(); renderAdminUserList(); alert(users[idx].usn + " sekarang adalah Owner!");
+        }
+
+        function execBan(idx) {
+            const unit = document.getElementById(`unit_${idx}`).value, val = parseInt(document.getElementById(`dur_${idx}`).value);
+            if(unit === 'p') users[idx].ban = 'permanent';
+            else {
+                if(!val) return alert("Isi angka!");
+                users[idx].ban = Date.now() + (unit === 's' ? val*1000 : val*60000);
+            }
+            save(); renderAdminUserList();
+        }
+
+        function sendChat() {
+            const input = document.getElementById('msgIn'), text = input.value.trim();
+            if(!text) return;
+            messages.push({ f: currentUser.usn, t: activeTarget, text: text, time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) });
+            input.value = ''; save(); renderChat();
+        }
+
+        function renderChat() {
+            const box = document.getElementById('chatBox'); if(!box || !activeTarget) return;
+            const targetObj = users.find(u => u.usn === activeTarget);
+            if(targetObj) {
+                const isOnline = (Date.now() - targetObj.lastSeen < 10000);
+                document.getElementById('chatStatus').innerText = isOnline ? "Online" : "Offline";
+                document.getElementById('chatStatus').style.color = isOnline ? "var(--primary)" : "var(--text-gray)";
+            }
+            
+            box.innerHTML = messages.filter(m => (m.f === currentUser.usn && m.t === activeTarget) || (m.f === activeTarget && m.t === currentUser.usn))
+            .map(m => `<div class="bubble ${m.f === currentUser.usn ? 'sent' : 'received'}">${m.text.replace(/@(\w+)/g, '<span class="mention">@$1</span>')}<div class="msg-time">${m.time}</div></div>`).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function renderContacts() {
+            const list = document.getElementById('contactList'); list.innerHTML = '';
+            currentUser.contacts.forEach(c => {
+                list.innerHTML += `<div onclick="activeTarget='${c}'; document.getElementById('chatTitle').innerText='${c}'; showPage('pageChat'); renderChat();" style="background:var(--card); padding:15px; border-radius:12px; margin-bottom:10px; border:1px solid var(--border); cursor:pointer;">👤 ${c}</div>`;
+            });
+        }
+
+        function openAdmin() {
+            document.getElementById('adminPanel').style.display = 'flex';
+            renderAdminUserList();
+            document.getElementById('adminOtpList').innerHTML = otps.map(o => `<div style="padding:5px; border-bottom:1px solid #333;">${o.usn}: <b style="color:var(--primary)">${o.code}</b></div>`).join('') || 'Tidak ada OTP aktif.';
+        }
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('active'); }
+        
+        function showPage(id) { 
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page')); 
+            document.getElementById(id).classList.add('active-page'); 
+            // Tutup sidebar otomatis jika berpindah halaman
+            document.getElementById('sidebar').classList.remove('active');
+        }
+
+        function showBan(ms) { 
+            document.getElementById('loginForm').style.display='none'; 
+            document.getElementById('banForm').style.display='block'; 
+            document.getElementById('banTimer').innerText = ms === 'PERMANEN' ? 'PERMANEN' : 'TERBLOKIR'; 
+        }
+
+        function checkOtp() { 
+            const v = document.getElementById('otpInp').value; 
+            const m = otps.find(o => o.usn === tempUser.usn && o.code === v); 
+            if(m) loginOk(tempUser); else alert("Kode salah!"); 
+        }
+    </script>
+</body>
+</html>
